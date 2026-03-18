@@ -227,7 +227,7 @@ export default function LandingPage() {
                 <div className="step-num" style={{ width: 80, height: 80, fontSize: "2rem" }}>
                   <span className="material-symbols-outlined icon-filled text-gold" style={{ fontSize: "2.5rem" }}>volunteer_activism</span>
                 </div>
-                <Link href="/consulta" className="btn-primary">
+                <Link href="/consulta?doacao=1" className="btn-primary">
                   <span className="material-symbols-outlined icon-filled" style={{ fontSize: "1rem" }}>favorite</span>
                   Fazer uma Doação
                 </Link>

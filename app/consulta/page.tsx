@@ -28,6 +28,8 @@ export default function ConsultaPage() {
     if (!u) { router.push("/login"); return; }
     setUser(u);
     loadConsultas();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("doacao") === "1") setShowDoacaoModal(true);
   }, []);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [active?.messages]);
