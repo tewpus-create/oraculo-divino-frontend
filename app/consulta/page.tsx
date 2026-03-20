@@ -14,6 +14,65 @@ const ANGEL_BG = "https://lh3.googleusercontent.com/aida-public/AB6AXuBULQ1ZIMzc
 interface Message { role: "user" | "assistant"; content: string; timestamp: string; }
 interface Consulta { id: number; title: string | null; messages: Message[]; created_at: string; }
 
+// ── Componente reutilizável do campo de entrada ────────────────────────────────
+interface InputBoxProps {
+  textareaRef: React.RefObject<HTMLTextAreaElement>;
+  input: string;
+  setInput: (v: string) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  onSend: () => void;
+  sending: boolean;
+  centered?: boolean;
+}
+
+function InputBox({ textareaRef, input, setInput, onKeyDown, onSend, sending, centered }: InputBoxProps) {
+  return (
+    <div
+      className="flex gap-3 items-end w-full"
+      style={{
+        background: "rgba(10, 9, 4, 0.88)",
+        border: "1px solid rgba(242, 208, 13, 0.45)",
+        borderRadius: "16px",
+        padding: "10px 10px 10px 18px",
+        boxShadow: "0 0 40px rgba(242,208,13,0.12), 0 8px 32px rgba(0,0,0,0.7)",
+      }}
+    >
+      <textarea
+        ref={textareaRef}
+        className="flex-1 bg-transparent resize-none outline-none text-sm leading-relaxed"
+        style={{
+          minHeight: centered ? "140px" : "110px",
+          maxHeight: "240px",
+          color: "#e8e4d4",
+          caretColor: "#f2d00d",
+          fontFamily: "inherit",
+          paddingTop: "6px",
+        }}
+        placeholder="Faça sua pergunta ao Oráculo..."
+        value={input}
+        onChange={(e) => {
+          setInput(e.target.value);
+          if (textareaRef.current) {
+            textareaRef.current.style.height = "auto";
+            textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 240) + "px";
+          }
+        }}
+        onKeyDown={onKeyDown}
+        disabled={sending}
+        rows={1}
+      />
+      <button
+        onClick={onSend}
+        disabled={sending || !input.trim()}
+        className="btn-primary flex-shrink-0 self-end"
+        style={{ padding: "12px 16px", borderRadius: "10px" }}
+      >
+        <span className="material-symbols-outlined icon-filled" style={{ fontSize: "1.2rem" }}>send</span>
+      </button>
+    </div>
+  );
+}
+
 export default function ConsultaPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserData | null>(null);
@@ -36,15 +95,7 @@ export default function ConsultaPage() {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [active?.messages]);
 
-  // Auto-resize textarea
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 160) + "px";
-    }
-  }, [input]);
-
-  const loadConsultas = async () => {
+const loadConsultas = async () => {
     try {
       const list = await listConsultas();
       setConsultas(list);
@@ -159,6 +210,7 @@ export default function ConsultaPage() {
             </div>
 
             {!active ? (
+              /* Sem consulta ativa */
               <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-6 p-8 text-center">
                 <span className="material-symbols-outlined icon-filled text-gold animate-pulseSlow" style={{ fontSize: "4rem" }}>auto_awesome</span>
                 <h2 className="cinzel text-2xl font-bold text-white">O Oráculo Aguarda</h2>
@@ -168,16 +220,30 @@ export default function ConsultaPage() {
                   Iniciar Consulta
                 </button>
               </div>
+
+            ) : active.messages.length === 0 && !sending ? (
+              /* Consulta vazia — textarea centralizado na cintura do anjo */
+              <div className="relative z-10 flex-1 flex flex-col items-center px-8" style={{ paddingTop: "38%" }}>
+                <p className="cinzel text-sm mb-4 tracking-widest uppercase" style={{ color: "rgba(242,208,13,0.45)", letterSpacing: "0.2em" }}>
+                  Faça sua pergunta ao Oráculo
+                </p>
+                <div className="w-full" style={{ maxWidth: "680px" }}>
+                  <InputBox
+                    textareaRef={textareaRef}
+                    input={input}
+                    setInput={setInput}
+                    onKeyDown={handleKeyDown}
+                    onSend={handleSend}
+                    sending={sending}
+                    centered
+                  />
+                </div>
+              </div>
+
             ) : (
+              /* Consulta com mensagens */
               <>
-                {/* Messages */}
                 <div className="relative z-10 flex-1 overflow-y-auto p-6 flex flex-col gap-4">
-                  {active.messages.length === 0 && (
-                    <div className="text-center py-12 flex flex-col items-center gap-3">
-                      <span className="material-symbols-outlined icon-filled text-gold" style={{ fontSize: "2.5rem", opacity: 0.4 }}>auto_awesome</span>
-                      <p className="text-sm italic" style={{ color: "#4a4535" }}>Faça sua pergunta ao Oráculo...</p>
-                    </div>
-                  )}
                   {active.messages.map((m, i) => (
                     <div key={i} className={m.role === "user" ? "bubble-user self-end" : "bubble-oracle self-start"}>
                       {m.role === "assistant" && (
@@ -200,8 +266,7 @@ export default function ConsultaPage() {
                   <div ref={bottomRef} />
                 </div>
 
-                {/* Input area */}
-                <div className="relative z-10 p-6 border-t border-[rgba(242,208,13,0.08)]">
+                <div className="relative z-10 p-5 border-t border-[rgba(242,208,13,0.08)]">
                   {consultaComplete ? (
                     <div className="max-w-2xl mx-auto text-center py-4 px-6 rounded-xl"
                       style={{ background: "rgba(242,208,13,0.05)", border: "1px solid rgba(242,208,13,0.15)" }}>
@@ -214,26 +279,15 @@ export default function ConsultaPage() {
                       </button>
                     </div>
                   ) : (
-                    <div className="flex gap-3 max-w-2xl mx-auto items-end">
-                      <textarea
-                        ref={textareaRef}
-                        className="input-gold flex-1 resize-none overflow-hidden"
-                        style={{ minHeight: "56px", maxHeight: "160px", lineHeight: "1.5", paddingTop: "14px", paddingBottom: "14px" }}
-                        placeholder="Faça sua pergunta ao Oráculo... (Enter para enviar, Shift+Enter para nova linha)"
-                        value={input}
-                        onChange={(e) => setInput(e.target.value)}
+                    <div style={{ maxWidth: "680px", margin: "0 auto" }}>
+                      <InputBox
+                        textareaRef={textareaRef}
+                        input={input}
+                        setInput={setInput}
                         onKeyDown={handleKeyDown}
-                        disabled={sending}
-                        rows={1}
+                        onSend={handleSend}
+                        sending={sending}
                       />
-                      <button
-                        onClick={handleSend}
-                        disabled={sending || !input.trim()}
-                        className="btn-primary flex-shrink-0"
-                        style={{ padding: "14px 18px", alignSelf: "flex-end" }}
-                      >
-                        <span className="material-symbols-outlined icon-filled" style={{ fontSize: "1.1rem" }}>send</span>
-                      </button>
                     </div>
                   )}
                 </div>
