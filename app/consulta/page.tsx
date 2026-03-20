@@ -9,6 +9,8 @@ import { listConsultas, createConsulta, getConsulta, sendMessage, getMe } from "
 import { saveAuth } from "@/lib/auth";
 import Cookies from "js-cookie";
 
+const ANGEL_BG = "https://lh3.googleusercontent.com/aida-public/AB6AXuBULQ1ZIMzcfGgebm6QfN9ef4BCzFxI8hLwn5NGCEfHMauZR320e1ZsBUlLrjWW0dJPDrPReSdQR0gR1uCTHgvUENEo4_iH-MlPdTJ8ooEoqXAXQPIS8an8V49tr_Vhyed300vkhbODuWZgAJMufiBNqUUt_WU0v7C5DTMl3yRiBKIN1SniLIjpdrFDrkcVs6MnZ7yrxHklAZkahQkVv75LDgYzZelt1ClItPZguqVEbA22OOlJf3FHE41rb6sMbDlMsMS3xFs7hQAS";
+
 interface Message { role: "user" | "assistant"; content: string; timestamp: string; }
 interface Consulta { id: number; title: string | null; messages: Message[]; created_at: string; }
 
@@ -21,6 +23,7 @@ export default function ConsultaPage() {
   const [sending, setSending] = useState(false);
   const [showDoacaoModal, setShowDoacaoModal] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const u = getUser();
@@ -32,6 +35,14 @@ export default function ConsultaPage() {
   }, []);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [active?.messages]);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+      textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 160) + "px";
+    }
+  }, [input]);
 
   const loadConsultas = async () => {
     try {
@@ -69,11 +80,10 @@ export default function ConsultaPage() {
   };
 
   const handleSend = async () => {
-    if (!input.trim() || !active || sending) return;
+    if (!input.trim() || !active || sending || consultaComplete) return;
     setSending(true);
     const msg = input.trim();
     setInput("");
-    // Optimistic UI
     setActive((prev) => prev ? { ...prev, messages: [...prev.messages, { role: "user", content: msg, timestamp: new Date().toISOString() }] } : prev);
     try {
       const updated = await sendMessage(active.id, msg);
@@ -85,6 +95,18 @@ export default function ConsultaPage() {
       setSending(false);
     }
   };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  // Consulta está encerrada quando já houve 2 mensagens do usuário e a última é do assistente
+  const userMsgCount = active?.messages.filter(m => m.role === "user").length ?? 0;
+  const lastIsAssistant = active ? active.messages[active.messages.length - 1]?.role === "assistant" : false;
+  const consultaComplete = userMsgCount >= 2 && lastIsAssistant;
 
   return (
     <>
@@ -127,9 +149,17 @@ export default function ConsultaPage() {
           </aside>
 
           {/* Main chat */}
-          <main className="flex-1 flex flex-col overflow-hidden">
+          <main className="flex-1 flex flex-col overflow-hidden relative">
+
+            {/* Background angel */}
+            <div className="absolute inset-0 z-0 pointer-events-none">
+              <div className="w-full h-full bg-cover bg-center bg-no-repeat"
+                style={{ backgroundImage: `url("${ANGEL_BG}")`, opacity: 0.07 }} />
+              <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse 70% 80% at 50% 50%, transparent 30%, #0e0c07 100%)" }} />
+            </div>
+
             {!active ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-6 p-8 text-center">
+              <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-6 p-8 text-center">
                 <span className="material-symbols-outlined icon-filled text-gold animate-pulseSlow" style={{ fontSize: "4rem" }}>auto_awesome</span>
                 <h2 className="cinzel text-2xl font-bold text-white">O Oráculo Aguarda</h2>
                 <p style={{ color: "#7a7460" }}>Inicie uma nova consulta para receber orientação sagrada</p>
@@ -141,10 +171,10 @@ export default function ConsultaPage() {
             ) : (
               <>
                 {/* Messages */}
-                <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
+                <div className="relative z-10 flex-1 overflow-y-auto p-6 flex flex-col gap-4">
                   {active.messages.length === 0 && (
                     <div className="text-center py-12 flex flex-col items-center gap-3">
-                      <span className="material-symbols-outlined icon-filled text-gold" style={{ fontSize: "2.5rem", opacity: 0.4 }}>chat_bubble</span>
+                      <span className="material-symbols-outlined icon-filled text-gold" style={{ fontSize: "2.5rem", opacity: 0.4 }}>auto_awesome</span>
                       <p className="text-sm italic" style={{ color: "#4a4535" }}>Faça sua pergunta ao Oráculo...</p>
                     </div>
                   )}
@@ -170,21 +200,42 @@ export default function ConsultaPage() {
                   <div ref={bottomRef} />
                 </div>
 
-                {/* Input */}
-                <div className="p-4 border-t border-[rgba(242,208,13,0.08)]">
-                  <div className="flex gap-3 max-w-3xl mx-auto">
-                    <input
-                      className="input-gold flex-1"
-                      placeholder="Faça sua pergunta ao Oráculo..."
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
-                      disabled={sending}
-                    />
-                    <button onClick={handleSend} disabled={sending || !input.trim()} className="btn-primary" style={{ padding: "12px 18px" }}>
-                      <span className="material-symbols-outlined icon-filled" style={{ fontSize: "1.1rem" }}>send</span>
-                    </button>
-                  </div>
+                {/* Input area */}
+                <div className="relative z-10 p-6 border-t border-[rgba(242,208,13,0.08)]">
+                  {consultaComplete ? (
+                    <div className="max-w-2xl mx-auto text-center py-4 px-6 rounded-xl"
+                      style={{ background: "rgba(242,208,13,0.05)", border: "1px solid rgba(242,208,13,0.15)" }}>
+                      <span className="material-symbols-outlined icon-filled text-gold block mb-2" style={{ fontSize: "1.4rem" }}>lock</span>
+                      <p className="text-sm cinzel" style={{ color: "#9e9478" }}>Consulta encerrada</p>
+                      <p className="text-xs mt-1" style={{ color: "#4a4535" }}>Inicie uma nova consulta para receber mais orientações</p>
+                      <button onClick={handleNewConsulta} className="btn-primary mt-4 mx-auto" style={{ fontSize: "0.85rem", padding: "8px 20px" }}>
+                        <span className="material-symbols-outlined icon-filled" style={{ fontSize: "0.9rem" }}>add</span>
+                        Nova Consulta
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-3 max-w-2xl mx-auto items-end">
+                      <textarea
+                        ref={textareaRef}
+                        className="input-gold flex-1 resize-none overflow-hidden"
+                        style={{ minHeight: "56px", maxHeight: "160px", lineHeight: "1.5", paddingTop: "14px", paddingBottom: "14px" }}
+                        placeholder="Faça sua pergunta ao Oráculo... (Enter para enviar, Shift+Enter para nova linha)"
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        disabled={sending}
+                        rows={1}
+                      />
+                      <button
+                        onClick={handleSend}
+                        disabled={sending || !input.trim()}
+                        className="btn-primary flex-shrink-0"
+                        style={{ padding: "14px 18px", alignSelf: "flex-end" }}
+                      >
+                        <span className="material-symbols-outlined icon-filled" style={{ fontSize: "1.1rem" }}>send</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </>
             )}
