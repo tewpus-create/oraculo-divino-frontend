@@ -43,8 +43,18 @@ export const sendMessage = (id: number, content: string) =>
 
 // ── Pagamentos ────────────────────────────────────────────────────────────────
 
-export const createDoacao = (amount: number) =>
-  api.post("/api/pagamentos/doacao", { amount }).then((r) => r.data);
+export interface DoacaoPayload {
+  amount: number;
+  payment_type?: "pix" | "credit_card" | "boleto";
+  card_token?: string;
+  installments?: number;
+  issuer_id?: string;
+  payment_method_id?: string;
+  cpf?: string;
+}
+
+export const createDoacao = (payload: DoacaoPayload) =>
+  api.post("/api/pagamentos/doacao", payload).then((r) => r.data);
 
 export const createCompra = (productId: number) =>
   api.post(`/api/pagamentos/compra/${productId}`).then((r) => r.data);

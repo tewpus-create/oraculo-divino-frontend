@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import Navbar from "@/components/Navbar";
+import PagamentoModal from "@/components/PagamentoModal";
 import { getUser, UserData } from "@/lib/auth";
-import { listConsultas, createConsulta, getConsulta, sendMessage, createDoacao, getMe } from "@/lib/api";
+import { listConsultas, createConsulta, getConsulta, sendMessage, getMe } from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
 import Cookies from "js-cookie";
 
@@ -19,8 +20,6 @@ export default function ConsultaPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [showDoacaoModal, setShowDoacaoModal] = useState(false);
-  const [doacaoAmount, setDoacaoAmount] = useState(30);
-  const [doacaoData, setDoacaoData] = useState<{ qr_code: string; qr_code_base64: string } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -84,15 +83,6 @@ export default function ConsultaPage() {
       toast.error("Erro ao enviar mensagem");
     } finally {
       setSending(false);
-    }
-  };
-
-  const handleDoacao = async () => {
-    try {
-      const data = await createDoacao(doacaoAmount);
-      setDoacaoData(data);
-    } catch {
-      toast.error("Erro ao criar doação");
     }
   };
 
@@ -202,62 +192,16 @@ export default function ConsultaPage() {
         </div>
       </div>
 
-      {/* Modal Doação */}
+      {/* Modal de Pagamento */}
       {showDoacaoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="card p-8 w-full max-w-md flex flex-col gap-5">
-            <div className="flex items-center justify-between">
-              <h3 className="cinzel text-xl font-bold text-white">Apoie o Oráculo</h3>
-              <button onClick={() => { setShowDoacaoModal(false); setDoacaoData(null); }} className="btn-ghost" style={{ padding: "6px 10px" }}>✕</button>
-            </div>
-
-            {!doacaoData ? (
-              <>
-                <p className="text-sm leading-relaxed" style={{ color: "#7a7460" }}>
-                  Suas consultas gratuitas foram utilizadas. Faça uma doação via PIX para desbloquear novas consultas e apoiar o projeto.
-                </p>
-                <div className="flex flex-col gap-3">
-                  <label className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#7a7460" }}>Valor da doação (R$)</label>
-                  <div className="flex gap-2 flex-wrap">
-                    {[10, 20, 30, 50].map((v) => (
-                      <button
-                        key={v}
-                        onClick={() => setDoacaoAmount(v)}
-                        className={doacaoAmount === v ? "btn-primary" : "btn-ghost"}
-                        style={{ padding: "8px 16px", fontSize: "0.85rem" }}
-                      >
-                        R$ {v}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="number" min={10} className="input-gold"
-                    value={doacaoAmount}
-                    onChange={(e) => setDoacaoAmount(Number(e.target.value))}
-                    placeholder="Outro valor"
-                  />
-                </div>
-                <button onClick={handleDoacao} className="btn-primary w-full justify-center" style={{ padding: "14px" }}>
-                  <span className="material-symbols-outlined icon-filled" style={{ fontSize: "1rem" }}>pix</span>
-                  Gerar PIX — R$ {doacaoAmount}
-                </button>
-              </>
-            ) : (
-              <div className="flex flex-col items-center gap-4 text-center">
-                <p className="text-sm" style={{ color: "#7a7460" }}>Escaneie o QR Code abaixo com seu banco</p>
-                {doacaoData.qr_code_base64 ? (
-                  <img src={`data:image/png;base64,${doacaoData.qr_code_base64}`} alt="QR Code PIX" className="w-48 h-48 rounded-lg" />
-                ) : (
-                  <div className="p-4 rounded-lg text-xs break-all" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(242,208,13,0.1)", color: "#9e9478", maxWidth: "100%" }}>
-                    {doacaoData.qr_code}
-                  </div>
-                )}
-                <p className="text-xs" style={{ color: "#4a4535" }}>Após a confirmação do pagamento, suas consultas serão liberadas automaticamente.</p>
-                <button onClick={() => { setShowDoacaoModal(false); setDoacaoData(null); refreshUser(); }} className="btn-ghost">Fechar</button>
-              </div>
-            )}
-          </div>
-        </div>
+        <PagamentoModal
+          onClose={() => setShowDoacaoModal(false)}
+          onSuccess={async () => {
+            setShowDoacaoModal(false);
+            await refreshUser();
+            toast.success("Consultas liberadas!");
+          }}
+        />
       )}
     </>
   );
