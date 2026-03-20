@@ -35,8 +35,8 @@ export const getMe = () => api.get("/api/auth/me").then((r) => r.data);
 
 // ── Consultas ─────────────────────────────────────────────────────────────────
 
-export const listConsultas = () => api.get("/api/consultas").then((r) => r.data);
-export const createConsulta = (title?: string) => api.post("/api/consultas", { title }).then((r) => r.data);
+export const listConsultas = () => api.get("/api/consultas/").then((r) => r.data);
+export const createConsulta = (title?: string) => api.post("/api/consultas/", { title }).then((r) => r.data);
 export const getConsulta = (id: number) => api.get(`/api/consultas/${id}`).then((r) => r.data);
 export const sendMessage = (id: number, content: string) =>
   api.post(`/api/consultas/${id}/mensagem`, { content }).then((r) => r.data);
